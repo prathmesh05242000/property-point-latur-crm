@@ -757,7 +757,7 @@ function filtered(){
   if(S.fLoc){ const q=S.fLoc.toLowerCase(); a=a.filter(l=>locAll(l).some(x=>x.toLowerCase().includes(q))); }
   if(S.fSource) a=a.filter(l=>l.source===S.fSource);
   if(S.fAgent) a=a.filter(l=>l.assignedTo===S.fAgent);
-  return a.sort((x,y)=>String(y.updatedAt).localeCompare(String(x.updatedAt)));
+  return a.sort((x,y)=>(Date.parse(y.createdAt)||0)-(Date.parse(x.createdAt)||0)); // newest added first
 }
 function followUps(){
   const now=Date.now(), today=dayKey(now), o=[],t=[],u=[];
@@ -868,11 +868,11 @@ function vLeads(){
   </div>
   ${(S.q||S.fStage||S.fLoc||S.fSource||S.fAgent)?`<div style="margin:-4px 0 12px" class="small muted">${rows.length} match${rows.length===1?'':'es'} · <button class="btn sm ghost" data-act="clear-filters">Clear filters</button></div>`:''}
   ${rows.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Type</th><th>Property</th><th>Locality</th><th>Budget / Price</th><th>Stage</th>${isAdmin()?'<th>Agent</th>':''}<th>Next follow-up</th></tr></thead><tbody>
-    ${rows.map(l=>`<tr data-act="open" data-key="${esc(keyOf(l))}" tabindex="0"><td><div class="nm">${esc(l.name)}</div>${l.priority?`<div class="sub">${esc(l.priority)}</div>`:''}</td><td class="num">${esc(fmtPhone(l.phone))}</td><td>${leadTypeBadge(l)}</td><td>${esc(propText(l))||'<span class="muted">—</span>'}</td><td class="loc">${esc(locAll(l).join(', '))||'<span class="muted">—</span>'}</td><td class="num">${esc(budgetText(l))||'<span class="muted">—</span>'}</td><td>${stagePill(l.stage)}</td>${isAdmin()?`<td>${esc(agentName(l.assignedTo))}</td>`:''}<td class="num ${dueClass(isOpen(l)?l.nextFollowUp:null)}">${isOpen(l)&&l.nextFollowUp?esc(whenText(l.nextFollowUp,{short:1})):'<span class="muted">—</span>'}</td></tr>`).join('')}
+    ${rows.map(l=>`<tr data-act="open" data-key="${esc(keyOf(l))}" tabindex="0"><td><div class="nm">${esc(l.name)}</div><div class="sub">${l.priority?esc(l.priority)+' · ':''}Added ${esc(whenText(l.createdAt,{short:1}))}</div></td><td class="num">${esc(fmtPhone(l.phone))}</td><td>${leadTypeBadge(l)}</td><td>${esc(propText(l))||'<span class="muted">—</span>'}</td><td class="loc">${esc(locAll(l).join(', '))||'<span class="muted">—</span>'}</td><td class="num">${esc(budgetText(l))||'<span class="muted">—</span>'}</td><td>${stagePill(l.stage)}</td>${isAdmin()?`<td>${esc(agentName(l.assignedTo))}</td>`:''}<td class="num ${dueClass(isOpen(l)?l.nextFollowUp:null)}">${isOpen(l)&&l.nextFollowUp?esc(whenText(l.nextFollowUp,{short:1})):'<span class="muted">—</span>'}</td></tr>`).join('')}
   </tbody></table></div>
   <div class="cards">${rows.map(l=>`<button class="lcard" data-act="open" data-key="${esc(keyOf(l))}"><div class="r1"><span class="nm">${esc(l.name)}</span>${leadTypeBadge(l)}${prioBadge(l.priority)}</div>
     <div class="r2">${esc(fmtPhone(l.phone))}${propText(l)?' · '+esc(propText(l)):''}${locAll(l).length?' · '+esc(locAll(l).join(', ')):''}</div>
-    <div class="r3">${stagePill(l.stage)}${budgetText(l)?`<span class="num">${esc(budgetText(l))}</span>`:''}${isOpen(l)&&l.nextFollowUp?`<span class="${dueClass(l.nextFollowUp)}">${esc(whenText(l.nextFollowUp,{short:1}))}</span>`:''}${isAdmin()?`<span class="muted">${esc(agentName(l.assignedTo))}</span>`:''}</div></button>`).join('')}</div>`
+    <div class="r3">${stagePill(l.stage)}${budgetText(l)?`<span class="num">${esc(budgetText(l))}</span>`:''}${isOpen(l)&&l.nextFollowUp?`<span class="${dueClass(l.nextFollowUp)}">${esc(whenText(l.nextFollowUp,{short:1}))}</span>`:''}${isAdmin()?`<span class="muted">${esc(agentName(l.assignedTo))}</span>`:''}<span class="muted">Added ${esc(whenText(l.createdAt,{short:1}))}</span></div></button>`).join('')}</div>`
   : emptyLeads(all.length)}
   ${S.me.canWrite?`<button class="btn primary fab" data-act="add">${ICON.plus}Add lead</button>`:''}`;
 }
