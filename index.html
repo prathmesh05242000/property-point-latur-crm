@@ -499,6 +499,82 @@ td .nm{color:var(--ink)}
   .tabs button[aria-selected="true"]{background:var(--grad);color:#fff;border-color:transparent}
   .sheet{border-radius:0}
 }
+/* Compact spacing (overrides the sizes above) */
+.app{grid-template-columns:208px 1fr}
+.side{padding:12px 10px;gap:12px}
+.side .mark img{width:100%}
+.nav button{padding:7px 10px}
+main{padding:14px 18px 24px;max-width:none}
+h1{font-size:25px}
+h2{margin-bottom:8px}
+.page-head{margin-bottom:10px;gap:10px;align-items:center}
+.page-head p{margin-top:1px;font-size:15px}
+.page-head:has(+ .kpis){padding:12px 18px;border-radius:14px}
+.btn.big{padding:7px 14px;font-size:16px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.kpi{box-sizing:border-box;flex:1 1 118px;min-width:0;padding:9px 10px 9px 14px;gap:0}
+.kpi .n{font-size:28px}
+.kpi .l{font-size:14px}
+.panel{padding:12px 14px}
+.dash-grid,.detail-grid,.col{gap:10px}
+.pipe{gap:6px}
+.panel-head{margin-bottom:8px}
+.tabs{flex-wrap:wrap;gap:3px;padding:3px;margin-bottom:8px}
+.tabs button{padding:5px 10px}
+.filters{gap:6px;margin-bottom:8px}
+.filters input[type=search]{flex:1 1 200px}
+.filters select{flex:1 1 158px}
+.field-in,.filters input,.filters select{padding:5px 9px}
+th{padding:7px 10px}
+td{padding:7px 10px}
+.seg{margin-bottom:10px;padding:3px}
+.seg button{padding:4px 11px}
+.group{margin-bottom:12px}
+.group h2{margin-bottom:6px}
+.group > p{margin:0}
+.fu{padding:8px 12px;margin-bottom:6px;gap:6px 10px}
+.empty{padding:20px 14px}
+.back{margin-bottom:4px}
+.lead-head{margin-bottom:10px;gap:10px}
+.lead-head .meta{margin-top:5px}
+.track{margin:4px 0 12px}
+dl.facts{gap:4px 12px}
+.tl li{padding-bottom:10px}
+.note-box{margin-bottom:10px}
+.visit{padding:7px 0}
+.sheet{padding:16px}
+.sheet-head{margin-bottom:10px}
+.form{gap:10px}
+.typepick label{padding:8px 12px}
+.sheet-foot{margin-top:12px}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr;align-content:start}
+  .topbar{padding:5px 10px}
+  main{padding:10px 10px 76px}
+  main:has(> .fab){padding-bottom:124px}
+  main.has-mact{padding-bottom:140px}
+  h1{font-size:23px}
+  .page-head:not(:has(+ .kpis)) p{display:none}
+  .page-head{margin-bottom:8px}
+  .page-head:has(+ .kpis){padding:10px 14px}
+  .page-head .grow{min-width:0}
+  .page-head:has(+ .kpis) p{font-size:14px}
+  .kpis{gap:6px;margin-bottom:10px}
+  .kpi{flex:1 1 22%;padding:7px 6px 7px 10px}
+  .kpi .n{font-size:24px}
+  .kpi .l{font-size:12.5px;line-height:1.2}
+  .tabs{padding:0;gap:5px}
+  .tabs button{flex:1 1 auto;text-align:center;padding:6px 8px;font-size:14px}
+  .tabs button .c{margin-left:3px;padding:0 5px;font-size:12px}
+  .filters select{flex:1 1 45%}
+  .filters input[type=search]{flex:1 1 calc(100% - 140px)}
+  .cards{gap:7px}
+  .lcard{padding:9px 12px}
+  .lcard .r3{margin-top:5px;gap:4px 8px}
+  .fab{padding:9px 16px;right:12px;bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  .track{row-gap:6px}
+  .sheet{padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));padding-top:calc(12px + env(safe-area-inset-top,0px))}
+}
 @media (prefers-reduced-motion:reduce){.kpi,.btn,.lcard,.fu,.typepick label{transition:none}.kpi:hover,.lcard:hover,.fu:hover{transform:none}}
 </style>
 </head>
