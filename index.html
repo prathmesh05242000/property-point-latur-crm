@@ -951,6 +951,8 @@ function render(){
   const scrollY=window.scrollY;
   const active=document.activeElement; const activeId=active&&active.id; const sel=active&&active.selectionStart;
   m.innerHTML=banner()+({dashboard:vDash,leads:vLeads,followups:vFollow,lead:vLead,team:vTeam}[S.view]||vDash)();
+  // The box already shows "All …", so list that choice only when it is needed to go back
+  m.querySelectorAll('.filters select').forEach(s=>{ s.options[0].hidden=!s.value; });
   if(activeId){ const el=document.getElementById(activeId); if(el){ el.focus(); try{ if(sel!=null) el.setSelectionRange(sel,sel); }catch(e){} } }
   if(render.keepScroll) window.scrollTo(0,scrollY); render.keepScroll=true;
 }

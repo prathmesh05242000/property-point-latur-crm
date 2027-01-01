@@ -407,6 +407,8 @@ td{padding:7px 14px}
     else if(view==='income') h += vIncome(inc);
     else h += vExpenses(exp);
     app.innerHTML = h;
+    // The box already shows "All categories", so list it only when it is needed to go back
+    var ec = document.getElementById('ecat'); if(ec) ec.options[0].hidden = !ec.value;
   }
   function uniq(a){ var s={},o=[]; a.forEach(function(x){ if(!s[x]){ s[x]=1; o.push(x); } }); return o; }
 
