@@ -144,6 +144,7 @@ h3{font-size:16px;margin:0 0 6px;font-weight:600}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .filters input[type=search]{flex:1 1 240px;min-width:0}
 .filters select{flex:0 1 170px}
+.filters .filt-btn{display:none}
 .field-in,.filters input,.filters select{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 11px;min-height:40px;width:100%}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--teal-soft);color:var(--teal);border-radius:20px;padding:2px 6px 2px 12px;font-size:14px;font-weight:600}
 .chip button{all:unset;cursor:pointer;width:22px;height:22px;display:grid;place-items:center;border-radius:50%}
@@ -322,6 +323,9 @@ form:not([data-type="sell"]) .sell-only,form:not([data-type="rentout"]) .ro-only
   .page-head .btn.add-desk{display:none}
   .fab{display:flex;position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:25;box-shadow:var(--shadow);border-radius:28px;padding:12px 20px}
   .filters select{flex:1 1 45%}
+  .filters .filt-btn{display:inline-flex;flex:0 0 auto}
+  .filters input[type=search]{flex:1 1 calc(100% - 140px)}
+  .filters:not(.open) select{display:none}
   .actions.desk{display:none}
   .mobile-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:24;background:var(--surface);border-top:1px solid var(--line);padding:8px 10px}
   .mobile-actions .btn{flex-direction:column;gap:2px;font-size:12.5px;padding:6px 2px;min-height:52px}
@@ -620,7 +624,7 @@ const S={
   me:{id:null,role:'agent',canWrite:true},
   leads:new Map(), team:[], names:{},
   view:'dashboard', leadKey:null,
-  tab:'all', q:'', fStage:'', fLoc:'', fSource:'', fAgent:'', special:'',
+  tab:'all', q:'', fStage:'', fLoc:'', fSource:'', fAgent:'', fProp:'', fBudget:'', fPrio:'', fFollow:'', fAdded:'', showFilters:false, special:'',
   fuFilter:'all', stale:false
 };
 const keyOf=l=>l.assignedTo+'/'+l.id;
@@ -747,6 +751,48 @@ const Live={
 const store=()=>S.mode==='live'?Live:Demo;
 async function persist(l){ try{ await store().save(l); }catch(e){ return false; } render(); return true; }
 
+/* ---------- Lead filters ---------- */
+const FILTERS=['fStage','fProp','fBudget','fLoc','fPrio','fFollow','fAdded','fSource','fAgent'];
+const noFilters=()=>({q:'',...Object.fromEntries(FILTERS.map(k=>[k,'']))});
+// Budget bands: above the first number, up to and including the second
+const SALE_BANDS=[[0,1e6,'Up to ₹10 lakh'],[1e6,2e6,'₹10 – 20 lakh'],[2e6,3e6,'₹20 – 30 lakh'],[3e6,5e6,'₹30 – 50 lakh'],[5e6,7.5e6,'₹50 – 75 lakh'],[7.5e6,1e7,'₹75 lakh – 1 crore'],[1e7,2e7,'₹1 – 2 crore'],[2e7,0,'Above ₹2 crore']];
+const RENT_BANDS=[[0,5e3,'Up to ₹5,000/month'],[5e3,1e4,'₹5,000 – 10,000/month'],[1e4,1.5e4,'₹10,000 – 15,000/month'],[1.5e4,2e4,'₹15,000 – 20,000/month'],[2e4,3e4,'₹20,000 – 30,000/month'],[3e4,5e4,'₹30,000 – 50,000/month'],[5e4,0,'Above ₹50,000/month']];
+const moneyKind=t=>t==='buy'||t==='sell'?'sale':'rent';
+function priceRange(l){
+  const [a,b]=(l.type==='buy'?[l.budgetMin,l.budgetMax]:l.type==='sell'?[l.askingPrice]:l.type==='rentout'?[l.expectedRent]:[l.rentMin,l.rentMax]).map(Number);
+  const lo=a||b, hi=b||a; return lo?[lo,hi]:null;
+}
+function matchBudget(l,f){
+  const p=priceRange(l); if(f==='none') return !p;
+  const [kind,lo,hi]=f.split(':'); if(!p||moneyKind(l.type)!==kind) return false;
+  return p[1]>+lo&&(+hi===0||p[0]<=+hi);
+}
+function matchFollow(l,f){
+  const ts=isOpen(l)&&l.nextFollowUp?Date.parse(l.nextFollowUp):null, now=Date.now();
+  if(f==='none') return isOpen(l)&&!ts; if(!ts) return false;
+  if(f==='overdue') return ts<now;
+  if(f==='today') return dayKey(ts)===dayKey(now);
+  return ts>=now&&dayKey(ts)<=dayKey(now+7*DAY);
+}
+function matchAdded(l,f){
+  const ts=Date.parse(l.createdAt); if(!ts) return false;
+  if(f==='older') return dayKey(ts)<=dayKey(Date.now()-90*DAY);
+  return dayKey(ts)>dayKey(Date.now()-(+f)*DAY);
+}
+function setTab(t){ S.tab=t; if(t!=='all'&&S.fBudget.includes(':')&&!S.fBudget.startsWith(moneyKind(t)+':')) S.fBudget=''; }
+const pairs=(arr,sel)=>arr.map(([v,l])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(l)}</option>`).join('');
+function budgetOpts(){
+  const grp=(k,b)=>pairs(b.map(([lo,hi,l])=>[`${k}:${lo}:${hi}`,l]),S.fBudget), none=pairs([['none','Not entered']],S.fBudget);
+  const body=S.tab==='all'?`<optgroup label="Buy / Sell price">${grp('sale',SALE_BANDS)}</optgroup><optgroup label="Monthly rent">${grp('rent',RENT_BANDS)}</optgroup>`
+    :moneyKind(S.tab)==='sale'?grp('sale',SALE_BANDS):grp('rent',RENT_BANDS);
+  const name={all:'All budgets / prices',buy:'All budgets',sell:'All prices',rent:'All rent budgets',rentout:'All rents'}[S.tab];
+  return `<option value="">${name}</option>${body}${none}`;
+}
+function propOpts(){
+  const extra=[...new Set(allLeads().map(l=>l.propertyType).filter(x=>x&&!PTYPES.includes(x)))].sort();
+  return opts([...PTYPES.filter(x=>x!=='Other'),...extra,'Other'],S.fProp,'All properties')+pairs([['__none','Not entered']],S.fProp);
+}
+
 /* ---------- Derived ---------- */
 function filtered(){
   let a=allLeads();
@@ -757,6 +803,11 @@ function filtered(){
   if(S.fLoc){ const q=S.fLoc.toLowerCase(); a=a.filter(l=>locAll(l).some(x=>x.toLowerCase().includes(q))); }
   if(S.fSource) a=a.filter(l=>l.source===S.fSource);
   if(S.fAgent) a=a.filter(l=>l.assignedTo===S.fAgent);
+  if(S.fProp) a=a.filter(l=>S.fProp==='__none'?!l.propertyType:l.propertyType===S.fProp);
+  if(S.fBudget) a=a.filter(l=>matchBudget(l,S.fBudget));
+  if(S.fPrio) a=a.filter(l=>l.priority===S.fPrio);
+  if(S.fFollow) a=a.filter(l=>matchFollow(l,S.fFollow));
+  if(S.fAdded) a=a.filter(l=>matchAdded(l,S.fAdded));
   return a.sort((x,y)=>(Date.parse(y.createdAt)||0)-(Date.parse(x.createdAt)||0)); // newest added first
 }
 function followUps(){
@@ -853,20 +904,26 @@ function propText(l){return [l.bhk&&BHK_TYPES.includes(l.propertyType)?l.bhk:'',
 
 function vLeads(){
   const all=allLeads(); const c={all:all.length,buy:all.filter(l=>l.type==='buy').length,rent:all.filter(l=>l.type==='rent').length,sell:all.filter(l=>l.type==='sell').length,rentout:all.filter(l=>l.type==='rentout').length};
-  const rows=filtered();
+  const rows=filtered(), nOn=FILTERS.filter(k=>S[k]).length;
   const tab=(k,l)=>`<button role="tab" aria-selected="${S.tab===k}" data-act="tab" data-tab="${k}">${l}<span class="c">${c[k]}</span></button>`;
   const chips=[]; if(S.fStage==='__open') chips.push(['fStage','Open leads only']);
   return `<div class="page-head"><div class="grow"><h1>Leads</h1><p>Buyers, tenants, sellers and owners from first call to closure.</p></div>
     ${S.me.canWrite?`<button class="btn primary big add-desk" data-act="add">${ICON.plus}Add lead</button>`:''}</div>
   <div class="tabs" role="tablist">${tab('all','All Leads')}${tab('buy','Buy Property')}${tab('rent','Rent (Tenants)')}${tab('sell','Sell Property')}${tab('rentout','Rent Out Property (Owners)')}</div>
-  <div class="filters">
+  <div class="filters${S.showFilters?' open':''}">
     <input type="search" id="q" placeholder="Search name or phone" value="${esc(S.q)}" data-act="q" aria-label="Search name or phone">
+    <button class="btn filt-btn" id="filtBtn" data-act="toggle-filters" aria-expanded="${S.showFilters}">Filters${nOn?` (${nOn})`:''}</button>
     <select id="fStage" data-act="filt" data-f="fStage" aria-label="Stage"><option value="">All stages</option><option value="__open"${S.fStage==='__open'?' selected':''}>Open (not closed)</option>${opts(STAGES,S.fStage)}</select>
+    <select id="fProp" data-act="filt" data-f="fProp" aria-label="Property">${propOpts()}</select>
+    <select id="fBudget" data-act="filt" data-f="fBudget" aria-label="Budget or price">${budgetOpts()}</select>
     <select id="fLoc" data-act="filt" data-f="fLoc" aria-label="Locality">${opts(knownLocs(),S.fLoc,'All localities')}</select>
+    <select id="fPrio" data-act="filt" data-f="fPrio" aria-label="Priority">${opts(PRIORITIES,S.fPrio,'All priorities')}</select>
+    <select id="fFollow" data-act="filt" data-f="fFollow" aria-label="Next follow-up">${pairs([['','All follow-ups'],['overdue','Overdue'],['today','Today'],['week','Next 7 days'],['none','No follow-up set']],S.fFollow)}</select>
+    <select id="fAdded" data-act="filt" data-f="fAdded" aria-label="Date added">${pairs([['','Added any time'],['1','Added today'],['7','Added in last 7 days'],['30','Added in last 30 days'],['90','Added in last 90 days'],['older','Older than 90 days']],S.fAdded)}</select>
     <select id="fSource" data-act="filt" data-f="fSource" aria-label="Source">${opts(SOURCES,S.fSource,'All sources')}</select>
     ${isAdmin()?`<select id="fAgent" data-act="filt" data-f="fAgent" aria-label="Agent"><option value="">All agents</option>${assignable().map(a=>`<option value="${esc(a.id)}"${a.id===S.fAgent?' selected':''}>${esc(a.name)}</option>`).join('')}</select>`:''}
   </div>
-  ${(S.q||S.fStage||S.fLoc||S.fSource||S.fAgent)?`<div style="margin:-4px 0 12px" class="small muted">${rows.length} match${rows.length===1?'':'es'} · <button class="btn sm ghost" data-act="clear-filters">Clear filters</button></div>`:''}
+  ${(S.q||nOn)?`<div style="margin:-4px 0 12px" class="small muted">${rows.length} match${rows.length===1?'':'es'} · <button class="btn sm ghost" data-act="clear-filters">Clear filters</button></div>`:''}
   ${rows.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Type</th><th>Property</th><th>Locality</th><th>Budget / Price</th><th>Stage</th>${isAdmin()?'<th>Agent</th>':''}<th>Next follow-up</th></tr></thead><tbody>
     ${rows.map(l=>`<tr data-act="open" data-key="${esc(keyOf(l))}" tabindex="0"><td><div class="nm">${esc(l.name)}</div><div class="sub">${l.priority?esc(l.priority)+' · ':''}Added ${esc(whenText(l.createdAt,{short:1}))}</div></td><td class="num">${esc(fmtPhone(l.phone))}</td><td>${leadTypeBadge(l)}</td><td>${esc(propText(l))||'<span class="muted">—</span>'}</td><td class="loc">${esc(locAll(l).join(', '))||'<span class="muted">—</span>'}</td><td class="num">${esc(budgetText(l))||'<span class="muted">—</span>'}</td><td>${stagePill(l.stage)}</td>${isAdmin()?`<td>${esc(agentName(l.assignedTo))}</td>`:''}<td class="num ${dueClass(isOpen(l)?l.nextFollowUp:null)}">${isOpen(l)&&l.nextFollowUp?esc(whenText(l.nextFollowUp,{short:1})):'<span class="muted">—</span>'}</td></tr>`).join('')}
   </tbody></table></div>
@@ -1306,8 +1363,9 @@ document.addEventListener('click',async e=>{
   switch(a){
     case 'nav': e.preventDefault(); if(t.dataset.view==='leads') Object.assign(S,{}); go(t.dataset.view); break;
     case 'back': go('leads'); break;
-    case 'tab': S.tab=t.dataset.tab; render(); break;
-    case 'clear-filters': Object.assign(S,{q:'',fStage:'',fLoc:'',fSource:'',fAgent:''}); render(); break;
+    case 'tab': setTab(t.dataset.tab); render(); break;
+    case 'toggle-filters': S.showFilters=!S.showFilters; render(); break;
+    case 'clear-filters': Object.assign(S,noFilters()); render(); break;
     case 'open': go('lead',{leadKey:k}); break;
     case 'add': openModal(leadForm(null),{wide:true,onMount:m=>wireLeadForm(m,null)}); break;
     case 'edit': if(l) openModal(leadForm(l),{wide:true,onMount:m=>wireLeadForm(m,l)}); break;
@@ -1325,11 +1383,11 @@ document.addEventListener('click',async e=>{
     case 'reassign': if(l) mReassign(l); break;
     case 'delete': if(l&&confirm(`Delete ${l.name}’s lead and its history? This can’t be undone.`)){ await store().remove(l); go('leads'); toast('Lead deleted'); } break;
     case 'fu-filter': S.fuFilter=t.dataset.f; render(); break;
-    case 'team-leads': go('leads',{tab:'all',fAgent:t.dataset.id,q:'',fStage:'',fLoc:'',fSource:''}); break;
-    case 'dash-buy': go('leads',{tab:'buy',fStage:'__open',q:'',fLoc:'',fSource:'',fAgent:''}); break;
-    case 'dash-rent': go('leads',{tab:'rent',fStage:'__open',q:'',fLoc:'',fSource:'',fAgent:''}); break;
-    case 'dash-sell': go('leads',{tab:'sell',fStage:'__open',q:'',fLoc:'',fSource:'',fAgent:''}); break;
-    case 'dash-rentout': go('leads',{tab:'rentout',fStage:'__open',q:'',fLoc:'',fSource:'',fAgent:''}); break;
+    case 'team-leads': go('leads',{...noFilters(),tab:'all',fAgent:t.dataset.id}); break;
+    case 'dash-buy': go('leads',{...noFilters(),tab:'buy',fStage:'__open'}); break;
+    case 'dash-rent': go('leads',{...noFilters(),tab:'rent',fStage:'__open'}); break;
+    case 'dash-sell': go('leads',{...noFilters(),tab:'sell',fStage:'__open'}); break;
+    case 'dash-rentout': go('leads',{...noFilters(),tab:'rentout',fStage:'__open'}); break;
     case 'dash-today': go('followups',{fuFilter:'today'}); break;
     case 'dash-over': go('followups',{fuFilter:'overdue'}); break;
     case 'dash-visits': go('followups',{fuFilter:'visits'}); break;
