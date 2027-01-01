@@ -326,6 +326,9 @@ form:not([data-type="sell"]) .sell-only,form:not([data-type="rentout"]) .ro-only
   .filters .filt-btn{display:inline-flex;flex:0 0 auto}
   .filters input[type=search]{flex:1 1 calc(100% - 140px)}
   .filters:not(.open) select{display:none}
+  .filters.open~.fab{display:none}
+  .tabbar button{white-space:nowrap;padding-left:0;padding-right:0}
+  @media (max-width:380px){.tabbar button{font-size:12px}}
   .actions.desk{display:none}
   .mobile-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:24;background:var(--surface);border-top:1px solid var(--line);padding:8px 10px}
   .mobile-actions .btn{flex-direction:column;gap:2px;font-size:12.5px;padding:6px 2px;min-height:52px}
@@ -785,7 +788,7 @@ function budgetOpts(){
   const grp=(k,b)=>pairs(b.map(([lo,hi,l])=>[`${k}:${lo}:${hi}`,l]),S.fBudget), none=pairs([['none','Not entered']],S.fBudget);
   const body=S.tab==='all'?`<optgroup label="Buy / Sell price">${grp('sale',SALE_BANDS)}</optgroup><optgroup label="Monthly rent">${grp('rent',RENT_BANDS)}</optgroup>`
     :moneyKind(S.tab)==='sale'?grp('sale',SALE_BANDS):grp('rent',RENT_BANDS);
-  const name={all:'All budgets / prices',buy:'All budgets',sell:'All prices',rent:'All rent budgets',rentout:'All rents'}[S.tab];
+  const name={all:'All budgets',buy:'All budgets',sell:'All prices',rent:'All rent budgets',rentout:'All rents'}[S.tab];
   return `<option value="">${name}</option>${body}${none}`;
 }
 function propOpts(){
